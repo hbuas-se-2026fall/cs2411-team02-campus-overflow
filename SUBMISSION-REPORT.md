@@ -110,4 +110,12 @@ npm run lint && npm run typecheck && npm run build   # 全绿
 - SonarQube 需要独立部署的 SonarQube 服务端(`mvn sonar:sonar` 指向团队实例),配置已就绪,尚未上传扫描结果。
 - 部署 Job 需在 GitHub 配置 `DEPLOY_HOST` 等 vars/secrets 后生效,当前自动跳过,不影响其余流水线阶段。
 
+## 增补:Lab 1–6 提交物核验与图片交付物(2026-10-27)
+
+对照实验指导书逐条核验 Lab 1–6 提交物,补齐缺失的图片/录屏类交付物:
+
+- **图片交付物**:新增 `docs/submissions/` 目录 —— `lab1-kanban-board.png`(看板,5 故事卡 + 10 任务卡)、`lab2-story-map.png`(用户故事地图)、`lab3-context-map.png`(上下文映射图)、`lab3-event-storming-board.png`(事件风暴白板)。全部由 `src/*.html` 基于仓库内既有文档数据渲染生成,可重复生成。
+- **核验通过**:`mvn clean test` BUILD SUCCESS(51s,73 测试);`mvn clean install -DskipITs` BUILD SUCCESS(60s);前端 `lint`(0 error 0 warning,修复 auth.tsx 的 react-refresh warning,拆出 `auth-context.ts`)/ `typecheck` / `build` 全绿;Postman 集合含 POST /api/v1/questions 成功用例。
+- **需人工补拍**:Lab 1 分支保护与 PR 合并记录截图、Lab 5 的 30 秒录屏、Lab 6 的 Review 演示录屏 —— 清单与操作步骤见 `docs/submissions/screenshots-todo.md`,录制脚本见 `docs/submissions/demo-script.md`。
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

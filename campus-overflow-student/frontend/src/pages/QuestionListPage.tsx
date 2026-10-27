@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import type { Page, QuestionSummary, SearchResult } from '../types';
 
 export function QuestionListPage() {

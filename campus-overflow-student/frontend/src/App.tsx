@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './auth';
+import { AuthProvider } from './auth';
+import { useAuth } from './auth-context';
 import { api } from './api';
 import { QuestionListPage } from './pages/QuestionListPage';
 import { QuestionDetailPage } from './pages/QuestionDetailPage';
@@ -16,7 +17,11 @@ function Header() {
 
   useEffect(() => {
     if (!me) return;
-    const load = () => api.unreadCount().then((r) => setUnread(r.count)).catch(() => undefined);
+    const load = () =>
+      api
+        .unreadCount()
+        .then((r) => setUnread(r.count))
+        .catch(() => undefined);
     load();
     const timer = setInterval(load, 30_000);
     return () => clearInterval(timer);
@@ -24,7 +29,9 @@ function Header() {
 
   return (
     <header className="topbar">
-      <Link className="brand" to="/">CampusOverflow</Link>
+      <Link className="brand" to="/">
+        CampusOverflow
+      </Link>
       <nav>
         <Link to="/">问题</Link>
         <Link to="/leaderboard">排行榜</Link>
@@ -38,7 +45,9 @@ function Header() {
           <button onClick={() => logout().then(() => navigate('/'))}>退出</button>
         </div>
       ) : (
-        <Link className="primary" to="/login">登录 / 注册</Link>
+        <Link className="primary" to="/login">
+          登录 / 注册
+        </Link>
       )}
     </header>
   );
@@ -59,10 +68,24 @@ export function App() {
           <Routes>
             <Route path="/" element={<QuestionListPage />} />
             <Route path="/questions/:id" element={<QuestionDetailPage />} />
-            <Route path="/ask" element={<RequireAuth><AskPage /></RequireAuth>} />
+            <Route
+              path="/ask"
+              element={
+                <RequireAuth>
+                  <AskPage />
+                </RequireAuth>
+              }
+            />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
-            <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
+            <Route
+              path="/notifications"
+              element={
+                <RequireAuth>
+                  <NotificationsPage />
+                </RequireAuth>
+              }
+            />
           </Routes>
         </main>
       </AuthProvider>

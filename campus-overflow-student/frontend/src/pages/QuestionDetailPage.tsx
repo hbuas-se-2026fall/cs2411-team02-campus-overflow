@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import type { Bounty, QuestionDetail } from '../types';
 import { BountyBadge, BountyDialog } from './BountyDialog';
 
@@ -144,8 +144,9 @@ export function QuestionDetailPage() {
               <div dangerouslySetInnerHTML={{ __html: a.bodyHtml }} />
               <p className="muted">
                 {a.author.displayName}
-                {a.endorsedBy && <span className="endorsed">教师认证 · {a.endorsedBy.displayName}</span>}·{' '}
-                {new Date(a.createdAt).toLocaleString('zh-CN')}
+                {a.endorsedBy && (
+                  <span className="endorsed">教师认证 · {a.endorsedBy.displayName}</span>
+                )}· {new Date(a.createdAt).toLocaleString('zh-CN')}
               </p>
               <div className="actions">
                 {q.permissions.canAccept && !q.acceptedAnswerId && (
