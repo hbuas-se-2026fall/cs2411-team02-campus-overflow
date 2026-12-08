@@ -1,58 +1,54 @@
-# 事件风暴工作坊记录（Sprint 0 · T0-06）
+# 04 事件风暴过程记录
 
-- 时间：90 分钟，全员参与
-- 方式：橙（领域事件）→ 蓝（命令）→ 黄（聚合）→ 紫（策略 / 规则）→ 画边界
-- 产出：本目录 4 份文档；争论未决的点记入第 4 节，S3 定稿前必须关闭
+本文记录 Sprint 0 事件风暴工作坊的过程与结论，作为 01–03 号文档的推导依据：先铺事实（事件），再找动作（命令），再收拢状态（聚合），最后定策略与边界。
 
-## 1. 按时间轴铺事件（橙色便利贴）
+## 4.1 过程与方法
 
-按用户旅程铺出已发生的事实，一句话一个事件，动词用过去式：
+时间：Sprint 0 第 1 周，全组参与，约 2 小时；产出直接落到本目录。
 
-1. 学生注册 → `UserRegisteredEvent`
-2. 教师建课、学生加入课程 → 课程成员关系变更（Identity 内部事件，不跨上下文）
-3. 学生提问 → `QuestionPostedEvent`；改题 → `QuestionEditedEvent`
-4. 学生回答 → `AnswerSubmittedEvent`
-5. 学生投票 / 改投 / 撤销 → `VoteCastEvent`
-6. 学生评论、@某人 → `CommentPostedEvent`
-7. 提问者采纳 → `AnswerAcceptedEvent`
-8. 教师认证回答 → `AnswerEndorsedEvent`
-9. 提问者或课程管理者删除 → `ContentDeletedEvent`
-10. 声誉记账 → `ReputationChangedEvent`；授徽 → `BadgeAwardedEvent`
-11. 发起悬赏 / 结算 / 到期 → `BountyOpenedEvent` / `BountyAwardedEvent` / `BountyClosedEvent`
+四步走，每步产出一种便签（记录在本文件与 01–03 中）：
 
-## 2. 事件反推命令与聚合
+1. **事件（橙色）**：用过去式写"系统里发生了什么"，如"问题被发布""回答被采纳""悬赏到期"。只写事实，不写动作发起人。
+2. **命令（蓝色）**：把事件反推出触发它的用户动作，如"发布问题""采纳回答""发起悬赏"；一个命令可能对应多个事件。
+3. **聚合（黄色）**：把必须"一起变化"的状态收进一个聚合，找出聚合根与不变量；跨聚合的只留引用（`questionId`、`answerId`）。
+4. **策略与边界（绿色/紫色）**：把不属于单个聚合的规则抽成领域策略（计分、徽章、相似度），并判定这条规则该落在哪个上下文。
 
-| 领域事件 | 命令（用例） | 聚合 / 聚合根 | 关键规则（策略） |
-| --- | --- | --- | --- |
-| `QuestionPostedEvent` | 发布问题 | `Question` | 标题 10–150 字符、1–5 个标签、正文 Markdown（`Title`、`Tags`、`MarkdownBody` 值对象自校验） |
-| `AnswerSubmittedEvent` | 提交回答 | `Answer` | 问题必须未删除（`ensureOpenForAnswers`）；不能自答自采纳之外的越权 |
-| `VoteCastEvent` | 投票 / 改投 / 撤销 | `Vote` | 不能给自己投票（QA-1015）；每人每内容一票，改投按差值计分 |
-| `AnswerAcceptedEvent` | 采纳 | `Question` | 每题最多一次且不可更改（QA-2002）；仅提问者或课程管理者（QA-3001）；被采纳回答须属于本题且未删除 |
-| `AnswerEndorsedEvent` | 教师认证 | `Answer` | 仅课程教师 / 助教；每个回答只能认证一次 |
-| `ContentDeletedEvent` | 删除问题 / 回答 | `Question` / `Answer` | 软删除；提问者只能删无回答的问题；被采纳的回答作者不可删 |
-| `ReputationChangedEvent` | 记账 | `ReputationAccount` + `LedgerEntry` | 只能由流水改变；幂等键 `(eventId, userId, reason)`；每日上限 200 |
-| `BountyAwardedEvent` | 结算悬赏 | `Bounty` | `OPEN → AWARDED`，冻结积分转出；终态不可变 |
+## 4.2 命令清单（按上下文）
 
-## 3. 划边界：为什么是 4 个上下文
-
-| 边界 | 判定依据 |
-| --- | --- |
-| Q&A 独立 | 语言与规则最复杂（采纳、软删除、认证），是核心域；其他上下文只消费它的事件 |
-| Reputation 独立 | 有独立的账本、货币（悬赏积分）、反作弊规则；改规则不影响问答规则 |
-| Identity 独立 | 校园身份、课程成员关系是授权依据，被三个上下文共同依赖，适合做上游 |
-| Discovery 独立 | 搜索 / 推荐 / 通知是通用能力，模型是 `SearchDocument` 投影而非 `Question`，符合“将来可拆分”的演进方向 |
-
-## 4. 本组补充与待定
-
-| 编号 | 事项 | 结论 / 状态 |
+| 上下文 | 命令 | 关联事件 |
 | --- | --- | --- |
-| D-01 | 通知是否独立成上下文 | 暂留在 Discovery 内（`Notification` 聚合），S3 若通知量增大再拆 |
-| D-02 | 课程成员关系变化是否发跨上下文事件 | 暂不需要：Q&A 采纳时同步查 `IdentityApi.canManageCourse` |
-| D-03 | 搜索投影重建方式 | 先支持事件增量折叠，S3 补一个全量重建脚本 |
-| D-04 | 排行榜与声誉是否同库 | 同库（Redis ZSET + MySQL 账本），对账由 `ReconciliationService` 负责 |
+| Identity | 注册 / 创建教职工 / 建课 / 加入课程 / 改角色 / 禁用账号 | `UserRegisteredEvent` |
+| Q&A | 发布问题 / 编辑问题 / 提交回答 / 采纳 / 教师认证 / 投票 / 评论 / 删除内容 | `Question*`、`Answer*`、`VoteCast`、`CommentPosted`、`ContentDeleted` |
+| Reputation | 开立账户 / 记账 / 发悬赏 / 结算悬赏 / 关闭悬赏 / 授徽章 / 对账 | `ReputationChanged`、`Bounty*`、`BadgeAwarded` |
+| Discovery | 建索引 / 搜索 / 相关问题推荐 / 生成通知 / 标记已读 | 无发布，仅订阅 |
 
-## 5. 与指导书第 3 章的差异
+## 4.3 聚合收敛结果
 
-1. 指导书 3.4 的领域模型、3.6 的编码约定作为“参考实现”直接沿用，未作改动。
-2. 事件清单在指导书 3.5 基础上补充了“关键字段”一列，供跨组联调对齐。
-3. 术语表补充了错误码前缀与“正确说法 / 反例”对照，便于评审时直接比对。
+| 聚合 | 所属上下文 | 收敛理由（为什么是一个聚合） | 不变量条数 |
+| --- | --- | --- | --- |
+| `Question` | Q&A | 采纳状态、删除状态与回答是否开放必须一致变化 | 5 |
+| `Answer` | Q&A | 认证标记与被采纳状态相互约束，且须校验所属问题 | 3 |
+| `Vote` | Q&A | 同一人对同一目标只能有一票，改投/撤销须原子 | 2 |
+| `Comment` | Q&A | 层级与父评论绑定，独立于问题聚合 | 2 |
+| `ReputationAccount` | Reputation | 声誉、可用积分、冻结积分三者守恒 | 4 |
+| `Bounty` | Reputation | 状态机（进行中/已结算/已关闭）不可回退 | 3 |
+| `Notification` | Discovery | 幂等键唯一、只有接收者可标记已读 | 2 |
+| `User` / `Course` | Identity | 身份与角色变更须校验管理员 | 3 |
+
+## 4.4 关键判定与争议
+
+| 争议点 | 两种方案 | 最终结论与理由 |
+| --- | --- | --- |
+| "采纳"是独立上下文还是 Q&A 的一部分 | 独立上下文 / 放在 Q&A | 放 Q&A。采纳改变的是问题自身的状态（`acceptedAnswerId`），拆出去会引入两处状态同步 |
+| 每日投票上限放在 Q&A 还是 Reputation | Q&A 内校验 / Reputation 计分时截断 | 放 Reputation。上限约束的是"声誉增量"，不是"投票是否有效"，放 Q&A 会导致票合法但分不准 |
+| 通知由谁产生 | Q&A 直接发通知 / Discovery 统一发 | Discovery 统一发。通知属于"内容发现"能力，多上下文都要用，Q&A 直接发会造成通知逻辑重复 |
+| 标签校验放哪 | Q&A / Discovery | Q&A。标签是问题内容的一部分，投影只保存规范化后的结果 |
+| 课程权限判断是否进领域 | 领域内查 Identity / 应用服务传入 | 应用服务查 `IdentityApi` 后以 `Actor` 传入；领域层不依赖 Identity，保证可单测 |
+| 悬赏结算依赖采纳结果 | Q&A 回调 Reputation / Reputation 订阅事件 | 订阅 `AnswerAcceptedEvent`。避免 Q&A 反向依赖 Reputation，也便于失败重试 |
+
+## 4.5 收敛后的边界结论
+
+1. Q&A 只管"内容与内容之间的规则"，不关心声誉怎么算、怎么被搜到。
+2. Reputation 只管"分与钱怎么变"，需要题目作者、采纳状态时靠事件字段与 `QaQueryApi` 取，不存问题正文。
+3. Discovery 只保存"能被搜到的最小投影"，是纯下游，任何上下文都可以重建它的数据。
+4. Identity 是所有上下文的上游，只向下暴露 `UserSummary`，不暴露敏感字段。
