@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import type { Bounty, QuestionDetail } from '../types';
+import type { Answer, Bounty, QuestionDetail } from '../types';
 import { BountyBadge, BountyDialog } from './BountyDialog';
 
 export function QuestionDetailPage() {
   const { id } = useParams();
   const questionId = Number(id);
   const { me } = useAuth();
+  const navigate = useNavigate();
   const [q, setQ] = useState<QuestionDetail | null>(null);
   const [related, setRelated] = useState<{ id: number; title: string }[]>([]);
   const [bounty, setBounty] = useState<Bounty | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [bountyOpen, setBountyOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editBody, setEditBody] = useState('');
+  const [editTags, setEditTags] = useState('');
+  const [editingAnswerId, setEditingAnswerId] = useState<number | null>(null);
+  const [answerDraft, setAnswerDraft] = useState('');
 
   const load = useCallback(() => {
     api
@@ -52,15 +59,96 @@ export function QuestionDetailPage() {
 
   const canManage = q.permissions.canManage;
 
+  const startEdit = () => {
+    setEditTitle(q.title);
+    setEditBody(q.body);
+    setEditTags(q.tags.join(' '));
+    setEditing(true);
+  };
+
+  const saveEdit = () =>
+    act(() =>
+      api.updateQuestion(q.id, {
+        courseId: q.course?.id,
+        title: editTitle,
+        body: editBody,
+        tags: editTags.split(/[,，\s]+/).filter(Boolean),
+      }),
+    ).then(() => setEditing(false));
+
+  const removeQuestion = () => {
+    if (!window.confirm('删除后问题和它的回答都将不可见，确定删除？')) return;
+    api
+      .deleteQuestion(q.id)
+      .then(() => navigate('/'))
+      .catch((e) => setError(e.message));
+  };
+
+  const startEditAnswer = (a: Answer) => {
+    setEditingAnswerId(a.id);
+    setAnswerDraft(a.body);
+  };
+
+  const saveAnswer = (answerId: number) =>
+    act(() => api.updateAnswer(answerId, answerDraft)).then(() => setEditingAnswerId(null));
+
+  const removeAnswer = (answerId: number) => {
+    if (!window.confirm('确定删除这条回答？')) return;
+    act(() => api.deleteAnswer(answerId));
+  };
+
   return (
     <div className="layout">
       <article>
-        <h1>{q.title}</h1>
-        <p className="muted">
-          {q.author.displayName} · {new Date(q.createdAt).toLocaleString('zh-CN')} · {q.viewCount} 次浏览
-          {q.course && <> · 课程 {q.course.name}</>}
-          {bounty && bounty.status === 'OPEN' && <BountyBadge bounty={bounty} />}
-        </p>
+        {editing ? (
+          <section className="answer-form">
+            <h2>编辑问题</h2>
+            <label>
+              标题
+              <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </label>
+            <label>
+              正文（Markdown）
+              <textarea rows={12} value={editBody} onChange={(e) => setEditBody(e.target.value)} />
+            </label>
+            <label>
+              标签（用空格或逗号分隔）
+              <input value={editTags} onChange={(e) => setEditTags(e.target.value)} />
+            </label>
+            <div className="actions">
+              <button className="primary" onClick={saveEdit}>
+                保存
+              </button>
+              <button onClick={() => setEditing(false)}>取消</button>
+            </div>
+          </section>
+        ) : (
+          <>
+            <h1>{q.title}</h1>
+            <p className="muted">
+              <Link className="user-link" to={`/users/${q.author.id}`}>
+                {q.author.displayName}
+              </Link>{' '}
+              · {new Date(q.createdAt).toLocaleString('zh-CN')} · {q.viewCount} 次浏览
+              {q.course && <> · 课程 {q.course.name}</>}
+              {bounty && bounty.status === 'OPEN' && <BountyBadge bounty={bounty} />}
+            </p>
+            {(q.permissions.canEdit || q.permissions.canDelete) && (
+              <div className="actions">
+                {q.permissions.canEdit && (
+                  <button className="link" onClick={startEdit}>
+                    编辑问题
+                  </button>
+                )}
+                {q.permissions.canDelete && (
+                  <button className="link danger" onClick={removeQuestion}>
+                    删除问题
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
 
         <div className="post">
           <div className="votebox">
@@ -141,9 +229,27 @@ export function QuestionDetailPage() {
               )}
             </div>
             <div className="body">
-              <div dangerouslySetInnerHTML={{ __html: a.bodyHtml }} />
+              {editingAnswerId === a.id ? (
+                <div className="answer-form">
+                  <textarea
+                    rows={8}
+                    value={answerDraft}
+                    onChange={(e) => setAnswerDraft(e.target.value)}
+                  />
+                  <div className="actions">
+                    <button className="primary" onClick={() => saveAnswer(a.id)}>
+                      保存
+                    </button>
+                    <button onClick={() => setEditingAnswerId(null)}>取消</button>
+                  </div>
+                </div>
+              ) : (
+                <div dangerouslySetInnerHTML={{ __html: a.bodyHtml }} />
+              )}
               <p className="muted">
-                {a.author.displayName}
+                <Link className="user-link" to={`/users/${a.author.id}`}>
+                  {a.author.displayName}
+                </Link>
                 {a.endorsedBy && <span className="endorsed">教师认证 · {a.endorsedBy.displayName}</span>}·{' '}
                 {new Date(a.createdAt).toLocaleString('zh-CN')}
               </p>
@@ -153,6 +259,16 @@ export function QuestionDetailPage() {
                 )}
                 {canManage && !a.endorsedBy && (
                   <button onClick={() => act(() => api.endorse(a.id))}>教师认证</button>
+                )}
+                {a.canEdit && editingAnswerId !== a.id && (
+                  <>
+                    <button className="link" onClick={() => startEditAnswer(a)}>
+                      编辑回答
+                    </button>
+                    <button className="link danger" onClick={() => removeAnswer(a.id)}>
+                      删除回答
+                    </button>
+                  </>
                 )}
               </div>
               <CommentList
