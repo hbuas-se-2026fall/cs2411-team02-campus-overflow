@@ -1,6 +1,9 @@
 import type {
   Bounty,
+  Course,
+  CourseMember,
   LeaderboardEntry,
+  LedgerEntry,
   Me,
   Notification,
   Page,
@@ -74,9 +77,14 @@ export const api = {
   question: (id: number) => get<QuestionDetail>(`/v1/questions/${id}`),
   ask: (body: { courseId?: number; title: string; body: string; tags: string[] }) =>
     request<{ id: number }>('POST', '/v1/questions', body),
+  updateQuestion: (id: number, body: { courseId?: number; title: string; body: string; tags: string[] }) =>
+    request<void>('PUT', `/v1/questions/${id}`, body),
   deleteQuestion: (id: number) => request<void>('DELETE', `/v1/questions/${id}`),
   answer: (questionId: number, body: string) =>
     request<{ id: number }>('POST', `/v1/questions/${questionId}/answers`, { body }),
+  updateAnswer: (answerId: number, body: string) =>
+    request<void>('PUT', `/v1/answers/${answerId}`, { body }),
+  deleteAnswer: (answerId: number) => request<void>('DELETE', `/v1/answers/${answerId}`),
   accept: (questionId: number, answerId: number) =>
     request<void>('PUT', `/v1/questions/${questionId}/accepted-answer`, { answerId }),
   endorse: (answerId: number) => request<void>('POST', `/v1/answers/${answerId}/endorsement`, {}),
@@ -100,11 +108,23 @@ export const api = {
 
   leaderboard: (period: string) => get<LeaderboardEntry[]>(`/v1/leaderboard?period=${period}`),
   reputation: (userId: number) => get<ReputationProfile>(`/v1/users/${userId}/reputation`),
+  ledger: (userId: number, page = 1) =>
+    get<Page<LedgerEntry>>(`/v1/users/${userId}/reputation/ledger?page=${page}`),
   bounty: (questionId: number, points: number, days: number) =>
     request<{ id: number }>('POST', `/v1/questions/${questionId}/bounty`, { points, days }),
   bountyLatest: (questionId: number) => get<Bounty>(`/v1/questions/${questionId}/bounty`),
 
+  courses: () => get<Course[]>('/v1/courses'),
+  myCourses: () => get<Course[]>('/v1/courses/mine'),
+  createCourse: (body: { code: string; name: string; term: string }) =>
+    request<{ id: number }>('POST', '/v1/courses', body),
+  joinCourse: (courseId: number) => request<void>('POST', `/v1/courses/${courseId}/join`, {}),
+  courseMembers: (courseId: number) => get<CourseMember[]>(`/v1/courses/${courseId}/members`),
+  assignRole: (courseId: number, userId: number, role: string) =>
+    request<void>('PUT', `/v1/courses/${courseId}/members/${userId}`, { role }),
+
   notifications: () => get<Page<Notification>>('/v1/notifications'),
   unreadCount: () => get<{ count: number }>('/v1/notifications/unread-count'),
+  readNotification: (id: number) => request<void>('POST', `/v1/notifications/${id}/read`, {}),
   readAll: () => request<{ updated: number }>('POST', '/v1/notifications/read-all', {}),
 };

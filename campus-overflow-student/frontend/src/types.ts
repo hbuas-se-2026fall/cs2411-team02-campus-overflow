@@ -119,3 +119,29 @@ export interface Bounty {
   winnerId?: number;
   answerId?: number;
 }
+
+export interface LedgerEntry {
+  id: number;
+  reason: string;
+  reasonLabel: string;
+  delta: number;
+  refType: string;
+  refId: number;
+  createdAt: string;
+}
+
+export interface Course {
+  id: number;
+  code: string;
+  name: string;
+  term: string;
+  teacherId: number;
+  teacherName: string;
+  myRole?: string;
+}
+
+export interface CourseMember {
+  userId: number;
+  displayName: string;
+  role: string;
+}

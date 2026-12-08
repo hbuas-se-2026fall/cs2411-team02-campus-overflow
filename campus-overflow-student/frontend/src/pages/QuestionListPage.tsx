@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import type { Page, QuestionSummary, SearchResult } from '../types';
@@ -14,6 +14,9 @@ export function QuestionListPage() {
   const [unanswered, setUnanswered] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [params, setParams] = useSearchParams();
+  const courseId = params.get('courseId');
+  const courseIdNum = courseId ? Number(courseId) : undefined;
 
   useEffect(() => {
     api
@@ -26,7 +29,7 @@ export function QuestionListPage() {
     const searching = keyword.trim() !== '' || activeTag || unanswered || sort !== 'newest';
     const promise = searching
       ? api.search(keyword.trim(), { tag: activeTag, sort, unanswered })
-      : api.questions(1);
+      : api.questions(1, courseIdNum);
     promise
       .then((r) => {
         setData(r);
@@ -34,7 +37,7 @@ export function QuestionListPage() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : '加载失败'))
       .finally(() => setLoading(false));
-  }, [keyword, activeTag, sort, unanswered]);
+  }, [keyword, activeTag, sort, unanswered, courseIdNum]);
 
   useEffect(() => {
     load();
@@ -66,6 +69,12 @@ export function QuestionListPage() {
           )}
         </div>
 
+        {courseIdNum !== undefined && (
+          <p className="muted">
+            课程筛选：<b>课程 #{courseIdNum}</b>{' '}
+            <button onClick={() => setParams({})}>查看全部课程的问题</button>
+          </p>
+        )}
         {activeTag && (
           <p className="muted">
             标签筛选：<b>{activeTag}</b> <button onClick={() => setActiveTag(undefined)}>清除</button>
@@ -127,7 +136,10 @@ export function QuestionListPage() {
                       </button>
                     ))}
                     <span className="muted">
-                      {q.author.displayName} · {new Date(q.createdAt).toLocaleString('zh-CN')}
+                      <Link className="user-link" to={`/users/${q.author.id}`}>
+                        {q.author.displayName}
+                      </Link>{' '}
+                      · {new Date(q.createdAt).toLocaleString('zh-CN')}
                     </span>
                   </div>
                 </div>
