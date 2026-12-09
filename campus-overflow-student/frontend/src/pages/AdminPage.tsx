@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import type { AdminUser, Role } from '../types';
+import type { AdminUser, ReputationMismatch, Role } from '../types';
 
 const ROLE_LABEL: Record<Role, string> = {
   STUDENT: '学生',
@@ -17,6 +17,8 @@ export function AdminPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
+  const [mismatches, setMismatches] = useState<ReputationMismatch[]>([]);
+  const [mismatchLoaded, setMismatchLoaded] = useState(false);
   const [form, setForm] = useState({
     username: '',
     displayName: '',
@@ -41,6 +43,18 @@ export function AdminPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const loadMismatches = useCallback(() => {
+    api
+      .reputationMismatches()
+      .then(setMismatches)
+      .catch((e) => setError(e.message))
+      .finally(() => setMismatchLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    loadMismatches();
+  }, [loadMismatches]);
 
   const switchTab = (v: boolean) => {
     setVerified(v);
@@ -136,6 +150,39 @@ export function AdminPage() {
           下一页
         </button>
       </div>
+
+      <section className="answer-form">
+        <div className="toolbar">
+          <h3>声誉对账</h3>
+          <button onClick={loadMismatches}>重新执行对账</button>
+        </div>
+        {!mismatchLoaded ? (
+          <p className="muted">对账中…</p>
+        ) : mismatches.length === 0 ? (
+          <p className="muted">账户声誉与积分流水一致，无差额。</p>
+        ) : (
+          <table className="board">
+            <thead>
+              <tr>
+                <th>用户</th>
+                <th>账户声誉</th>
+                <th>流水合计</th>
+                <th>差额</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mismatches.map((m) => (
+                <tr key={m.userId}>
+                  <td>#{m.userId}</td>
+                  <td>{m.accountReputation}</td>
+                  <td>{m.ledgerSum}</td>
+                  <td>{m.accountReputation - m.ledgerSum}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       <section className="answer-form">
         <h3>新建教职工账号</h3>

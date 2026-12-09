@@ -5,6 +5,15 @@ import type { Notification } from '../types';
 
 const SIZE = 20;
 
+const TYPE_LABEL: Record<string, string> = {
+  ANSWER_RECEIVED: '新回答',
+  ANSWER_ACCEPTED: '回答被采纳',
+  ANSWER_ENDORSED: '回答被认证',
+  MENTIONED: '被提及',
+  BOUNTY_AWARDED: '悬赏获奖',
+  BADGE_AWARDED: '获得徽章',
+};
+
 export function NotificationsPage() {
   const [items, setItems] = useState<Notification[]>([]);
   const [page, setPage] = useState(1);
@@ -61,6 +70,7 @@ export function NotificationsPage() {
       <ul className="plain">
         {items.map((n) => (
           <li key={n.id} className={n.read ? 'muted' : ''}>
+            <span className="tag">{TYPE_LABEL[n.type] ?? n.type}</span>{' '}
             <button className="link" onClick={() => open(n)}>
               {n.title}
             </button>

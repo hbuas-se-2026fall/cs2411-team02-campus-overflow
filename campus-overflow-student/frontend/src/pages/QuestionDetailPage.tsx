@@ -131,7 +131,7 @@ export function QuestionDetailPage() {
               </Link>{' '}
               · {new Date(q.createdAt).toLocaleString('zh-CN')} · {q.viewCount} 次浏览
               {q.course && <> · 课程 {q.course.name}</>}
-              {bounty && bounty.status === 'OPEN' && <BountyBadge bounty={bounty} />}
+              {bounty && <BountyBadge bounty={bounty} />}
             </p>
             {(q.permissions.canEdit || q.permissions.canDelete) && (
               <div className="actions">
