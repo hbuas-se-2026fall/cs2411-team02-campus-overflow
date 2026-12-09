@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import type { Answer, Bounty, QuestionDetail } from '../types';
+import type { Answer, Bounty, Comment, QuestionDetail } from '../types';
 import { BountyBadge, BountyDialog } from './BountyDialog';
 
 export function QuestionDetailPage() {
@@ -333,7 +333,7 @@ function CommentList({
   onDone,
   canComment,
 }: {
-  comments: { id: number; author: { displayName: string }; body: string; createdAt: string }[];
+  comments: Comment[];
   targetType: 'QUESTION' | 'ANSWER';
   targetId: number;
   onDone: () => void;
@@ -341,13 +341,20 @@ function CommentList({
 }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
+  const roots = comments.filter((c) => !c.parentId);
   return (
     <div className="comments">
-      {comments.map((c) => (
-        <div className="comment" key={c.id}>
-          <span>{c.body}</span>
-          <span className="muted"> — {c.author.displayName}</span>
-        </div>
+      {roots.map((c) => (
+        <CommentItem
+          key={c.id}
+          comment={c}
+          all={comments}
+          targetType={targetType}
+          targetId={targetId}
+          onDone={onDone}
+          canComment={canComment}
+          depth={0}
+        />
       ))}
       {canComment &&
         (open ? (
@@ -374,6 +381,71 @@ function CommentList({
             添加评论
           </button>
         ))}
+    </div>
+  );
+}
+
+function CommentItem({
+  comment,
+  all,
+  targetType,
+  targetId,
+  onDone,
+  canComment,
+  depth,
+}: {
+  comment: Comment;
+  all: Comment[];
+  targetType: 'QUESTION' | 'ANSWER';
+  targetId: number;
+  onDone: () => void;
+  canComment: boolean;
+  depth: number;
+}) {
+  const [replyTo, setReplyTo] = useState(false);
+  const [reply, setReply] = useState('');
+  const children = all.filter((c) => c.parentId === comment.id);
+  return (
+    <div className="comment" style={{ marginLeft: `${depth * 20}px` }}>
+      <span>{comment.body}</span>
+      <span className="muted"> — {comment.author.displayName}</span>
+      {canComment && (
+        <button className="link" onClick={() => setReplyTo((v) => !v)}>
+          回复
+        </button>
+      )}
+      {replyTo && (
+        <div className="comment-form">
+          <input
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            placeholder={`回复 ${comment.author.displayName}`}
+          />
+          <button
+            onClick={() =>
+              api.comment(targetType, targetId, reply, comment.id).then(() => {
+                setReply('');
+                setReplyTo(false);
+                onDone();
+              })
+            }
+          >
+            回复
+          </button>
+        </div>
+      )}
+      {children.map((child) => (
+        <CommentItem
+          key={child.id}
+          comment={child}
+          all={all}
+          targetType={targetType}
+          targetId={targetId}
+          onDone={onDone}
+          canComment={canComment}
+          depth={depth + 1}
+        />
+      ))}
     </div>
   );
 }

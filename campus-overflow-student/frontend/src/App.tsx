@@ -10,6 +10,7 @@ import { LeaderboardPage } from './pages/LeaderboardPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { CoursesPage } from './pages/CoursesPage';
+import { AdminPage } from './pages/AdminPage';
 
 function Header() {
   const { me, logout } = useAuth();
@@ -32,6 +33,7 @@ function Header() {
         <Link to="/courses">课程</Link>
         <Link to="/leaderboard">排行榜</Link>
         {me && <Link to="/notifications">通知{unread > 0 && <span className="badge">{unread}</span>}</Link>}
+        {me?.role === 'ADMIN' && <Link to="/admin">后台</Link>}
       </nav>
       <div className="spacer" />
       {me ? (
@@ -70,6 +72,7 @@ export function App() {
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/users/:id" element={<ProfilePage />} />
             <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
+            <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />
           </Routes>
         </main>
       </AuthProvider>
