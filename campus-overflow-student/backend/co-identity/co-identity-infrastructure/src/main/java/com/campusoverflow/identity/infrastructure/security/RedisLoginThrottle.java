@@ -3,11 +3,13 @@ package com.campusoverflow.identity.infrastructure.security;
 import com.campusoverflow.identity.application.LoginThrottle;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 /** 基于 Redis 固定窗口计数的登录限流：同一账号 1 分钟内失败 N 次即锁定到窗口结束。 */
 @Component
+@ConditionalOnProperty(name = "co.redis.enabled", havingValue = "true", matchIfMissing = true)
 public class RedisLoginThrottle implements LoginThrottle {
 
     private static final Duration WINDOW = Duration.ofMinutes(1);

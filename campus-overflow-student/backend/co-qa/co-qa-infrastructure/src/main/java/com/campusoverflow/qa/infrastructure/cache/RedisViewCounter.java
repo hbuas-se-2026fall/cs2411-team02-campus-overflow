@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component;
  * Redis 不可用时静默降级（丢失少量浏览数可以接受，但不能影响详情页可用性）。
  */
 @Component
+@ConditionalOnProperty(name = "co.redis.enabled", havingValue = "true", matchIfMissing = true)
 public class RedisViewCounter implements ViewCounter {
 
     private static final Logger log = LoggerFactory.getLogger(RedisViewCounter.class);

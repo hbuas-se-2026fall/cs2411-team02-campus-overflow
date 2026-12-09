@@ -7,12 +7,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations.TypedTuple;
 import org.springframework.stereotype.Component;
 
 /** 排行榜：每个周期一个 ZSET（lb:week:2026-W41 / lb:month:2026-10 / lb:term:2026-FALL），ZINCRBY 维护。 */
 @Component
+@ConditionalOnProperty(name = "co.redis.enabled", havingValue = "true", matchIfMissing = true)
 public class RedisLeaderboardStore implements LeaderboardStore {
 
     private final StringRedisTemplate redis;
