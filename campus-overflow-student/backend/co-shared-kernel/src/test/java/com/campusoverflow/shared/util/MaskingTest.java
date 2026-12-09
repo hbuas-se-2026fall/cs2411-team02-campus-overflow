@@ -16,4 +16,17 @@ class MaskingTest {
     void masksEmailLocalPart() {
         assertThat(Masking.email("alice@campus.edu")).isEqualTo("a***@campus.edu");
     }
+
+    @Test
+    void accountReturnsMaskedForNullOrShortValue() {
+        assertThat(Masking.account(null)).isEqualTo("****");
+        assertThat(Masking.account("")).isEqualTo("****");
+        assertThat(Masking.account("123456")).isEqualTo("****");
+    }
+
+    @Test
+    void emailReturnsMaskedForNullOrMissingAtSign() {
+        assertThat(Masking.email(null)).isEqualTo("***");
+        assertThat(Masking.email("not-an-email")).isEqualTo("***");
+    }
 }
