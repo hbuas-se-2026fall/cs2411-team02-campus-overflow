@@ -12,6 +12,7 @@ export function QuestionListPage() {
   const [activeTag, setActiveTag] = useState<string | undefined>();
   const [sort, setSort] = useState('newest');
   const [unanswered, setUnanswered] = useState(false);
+  const [bountyOnly, setBountyOnly] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -27,9 +28,9 @@ export function QuestionListPage() {
   }, []);
 
   const load = useCallback(() => {
-    const searching = keyword.trim() !== '' || activeTag || unanswered || sort !== 'newest';
+    const searching = keyword.trim() !== '' || activeTag || unanswered || bountyOnly || sort !== 'newest';
     const promise = searching
-      ? api.search(keyword.trim(), { tag: activeTag, sort, unanswered, page })
+      ? api.search(keyword.trim(), { tag: activeTag, sort, unanswered, bounty: bountyOnly, page })
       : api.questions(page, courseIdNum);
     promise
       .then((r) => {
@@ -38,7 +39,7 @@ export function QuestionListPage() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : '加载失败'))
       .finally(() => setLoading(false));
-  }, [keyword, activeTag, sort, unanswered, courseIdNum, page]);
+  }, [keyword, activeTag, sort, unanswered, bountyOnly, courseIdNum, page]);
 
   useEffect(() => {
     load();
@@ -62,6 +63,10 @@ export function QuestionListPage() {
           <label className="check">
             <input type="checkbox" checked={unanswered} onChange={(e) => { setUnanswered(e.target.checked); setPage(1); }} />
             仅看未回答
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={bountyOnly} onChange={(e) => { setBountyOnly(e.target.checked); setPage(1); }} />
+            仅看有悬赏
           </label>
           {me && (
             <Link className="primary" to="/ask">
