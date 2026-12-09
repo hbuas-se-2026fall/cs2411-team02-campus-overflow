@@ -145,3 +145,14 @@ export interface CourseMember {
   displayName: string;
   role: string;
 }
+
+export interface AdminUser {
+  id: number;
+  maskedUsername: string;
+  displayName: string;
+  role: Role;
+  verified: boolean;
+  college?: string;
+  className?: string;
+  createdAt: string;
+}

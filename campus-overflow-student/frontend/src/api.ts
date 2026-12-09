@@ -1,4 +1,5 @@
 import type {
+  AdminUser,
   Bounty,
   Course,
   CourseMember,
@@ -8,6 +9,7 @@ import type {
   Notification,
   Page,
   QuestionDetail,
+  Role,
   QuestionSummary,
   ReputationProfile,
   SearchResult,
@@ -123,8 +125,22 @@ export const api = {
   assignRole: (courseId: number, userId: number, role: string) =>
     request<void>('PUT', `/v1/courses/${courseId}/members/${userId}`, { role }),
 
-  notifications: () => get<Page<Notification>>('/v1/notifications'),
+  notifications: (page = 1) => get<Page<Notification>>(`/v1/notifications?page=${page}&size=20`),
   unreadCount: () => get<{ count: number }>('/v1/notifications/unread-count'),
   readNotification: (id: number) => request<void>('POST', `/v1/notifications/${id}/read`, {}),
   readAll: () => request<{ updated: number }>('POST', '/v1/notifications/read-all', {}),
+
+  adminUsers: (verified: boolean, page = 1) =>
+    get<Page<AdminUser>>(`/v1/admin/users?verified=${verified}&page=${page}&size=20`),
+  verifyUser: (userId: number) => request<void>('POST', `/v1/admin/users/${userId}/verify`),
+  createStaff: (body: {
+    username: string;
+    displayName: string;
+    email: string;
+    password: string;
+    role: Role;
+    college?: string;
+  }) => request<{ id: number }>('POST', '/v1/admin/users', body),
+  changeRole: (userId: number, role: Role) =>
+    request<void>('PUT', `/v1/admin/users/${userId}/role`, { role }),
 };

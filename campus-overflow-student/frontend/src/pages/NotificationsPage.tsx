@@ -1,21 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import type { Notification } from '../types';
 
+const SIZE = 20;
+
 export function NotificationsPage() {
   const [items, setItems] = useState<Notification[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const navigate = useNavigate();
 
-  const load = () =>
-    api
-      .notifications()
-      .then((p) => setItems(p.items))
-      .catch(() => undefined);
+  const load = useCallback(
+    () =>
+      api
+        .notifications(page)
+        .then((p) => {
+          setItems(p.items);
+          setTotal(p.total);
+        })
+        .catch(() => undefined),
+    [page],
+  );
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const open = (n: Notification) => {
     const go = () => {
@@ -40,11 +50,13 @@ export function NotificationsPage() {
       .then(() => setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x))))
       .catch(() => undefined);
 
+  const pages = Math.max(1, Math.ceil(total / SIZE));
+
   return (
     <div className="form-page">
       <div className="toolbar">
         <h1>通知</h1>
-        <button onClick={() => api.readAll().then(load)}>全部标记为已读</button>
+        <button onClick={() => api.readAll().then(() => load())}>全部标记为已读</button>
       </div>
       <ul className="plain">
         {items.map((n) => (
@@ -62,6 +74,19 @@ export function NotificationsPage() {
         ))}
         {items.length === 0 && <li className="muted">暂时没有通知。</li>}
       </ul>
+      {pages > 1 && (
+        <div className="pager">
+          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            上一页
+          </button>
+          <span>
+            第 {page} / {pages} 页
+          </span>
+          <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
+            下一页
+          </button>
+        </div>
+      )}
     </div>
   );
 }
