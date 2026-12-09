@@ -1,4 +1,5 @@
 import type {
+  AdminUser,
   Bounty,
   Course,
   CourseMember,
@@ -8,6 +9,7 @@ import type {
   Notification,
   Page,
   QuestionDetail,
+  Role,
   QuestionSummary,
   ReputationProfile,
   SearchResult,
@@ -77,12 +79,14 @@ export const api = {
   question: (id: number) => get<QuestionDetail>(`/v1/questions/${id}`),
   ask: (body: { courseId?: number; title: string; body: string; tags: string[] }) =>
     request<{ id: number }>('POST', '/v1/questions', body),
-  updateQuestion: (id: number, body: { courseId?: number; title: string; body: string; tags: string[] }) =>
-    request<void>('PUT', `/v1/questions/${id}`, body),
+  editQuestion: (
+    id: number,
+    body: { title: string; body: string; tags: string[] },
+  ) => request<void>('PUT', `/v1/questions/${id}`, body),
   deleteQuestion: (id: number) => request<void>('DELETE', `/v1/questions/${id}`),
   answer: (questionId: number, body: string) =>
     request<{ id: number }>('POST', `/v1/questions/${questionId}/answers`, { body }),
-  updateAnswer: (answerId: number, body: string) =>
+  editAnswer: (answerId: number, body: string) =>
     request<void>('PUT', `/v1/answers/${answerId}`, { body }),
   deleteAnswer: (answerId: number) => request<void>('DELETE', `/v1/answers/${answerId}`),
   accept: (questionId: number, answerId: number) =>
@@ -93,11 +97,23 @@ export const api = {
   comment: (targetType: 'QUESTION' | 'ANSWER', targetId: number, body: string, parentId?: number) =>
     request<{ id: number }>('POST', '/v1/comments', { targetType, targetId, body, parentId }),
 
-  search: (q: string, params: { tag?: string; sort?: string; unanswered?: boolean; page?: number } = {}) => {
+  search: (
+    q: string,
+    params: {
+      tag?: string;
+      sort?: string;
+      unanswered?: boolean;
+      bounty?: boolean;
+      courseId?: number;
+      page?: number;
+    } = {},
+  ) => {
     const search = new URLSearchParams({ q, page: String(params.page ?? 1) });
     if (params.tag) search.set('tag', params.tag);
     if (params.sort) search.set('sort', params.sort);
     if (params.unanswered) search.set('unanswered', 'true');
+    if (params.bounty) search.set('bounty', 'true');
+    if (params.courseId) search.set('courseId', String(params.courseId));
     return get<Page<SearchResult>>(`/v1/search/questions?${search}`);
   },
   related: (questionId: number) =>
@@ -108,23 +124,38 @@ export const api = {
 
   leaderboard: (period: string) => get<LeaderboardEntry[]>(`/v1/leaderboard?period=${period}`),
   reputation: (userId: number) => get<ReputationProfile>(`/v1/users/${userId}/reputation`),
-  ledger: (userId: number, page = 1) =>
-    get<Page<LedgerEntry>>(`/v1/users/${userId}/reputation/ledger?page=${page}`),
+  reputationLedger: (userId: number, page = 1) =>
+    get<Page<LedgerEntry>>(`/v1/users/${userId}/reputation/ledger?page=${page}&size=20`),
   bounty: (questionId: number, points: number, days: number) =>
     request<{ id: number }>('POST', `/v1/questions/${questionId}/bounty`, { points, days }),
   bountyLatest: (questionId: number) => get<Bounty>(`/v1/questions/${questionId}/bounty`),
+
+  notifications: (page = 1) =>
+    get<Page<Notification>>(`/v1/notifications?page=${page}&size=20`),
+  unreadCount: () => get<{ count: number }>('/v1/notifications/unread-count'),
+  readNotification: (id: number) => request<void>('POST', `/v1/notifications/${id}/read`),
+  readAll: () => request<{ updated: number }>('POST', '/v1/notifications/read-all', {}),
 
   courses: () => get<Course[]>('/v1/courses'),
   myCourses: () => get<Course[]>('/v1/courses/mine'),
   createCourse: (body: { code: string; name: string; term: string }) =>
     request<{ id: number }>('POST', '/v1/courses', body),
-  joinCourse: (courseId: number) => request<void>('POST', `/v1/courses/${courseId}/join`, {}),
+  joinCourse: (courseId: number) => request<void>('POST', `/v1/courses/${courseId}/join`),
   courseMembers: (courseId: number) => get<CourseMember[]>(`/v1/courses/${courseId}/members`),
-  assignRole: (courseId: number, userId: number, role: string) =>
+  assignCourseRole: (courseId: number, userId: number, role: string) =>
     request<void>('PUT', `/v1/courses/${courseId}/members/${userId}`, { role }),
 
-  notifications: () => get<Page<Notification>>('/v1/notifications'),
-  unreadCount: () => get<{ count: number }>('/v1/notifications/unread-count'),
-  readNotification: (id: number) => request<void>('POST', `/v1/notifications/${id}/read`, {}),
-  readAll: () => request<{ updated: number }>('POST', '/v1/notifications/read-all', {}),
+  adminUsers: (verified: boolean, page = 1) =>
+    get<Page<AdminUser>>(`/v1/admin/users?verified=${verified}&page=${page}&size=20`),
+  verifyUser: (userId: number) => request<void>('POST', `/v1/admin/users/${userId}/verify`),
+  createStaff: (body: {
+    username: string;
+    displayName: string;
+    email: string;
+    password: string;
+    role: Role;
+    college?: string;
+  }) => request<{ id: number }>('POST', '/v1/admin/users', body),
+  changeRole: (userId: number, role: Role) =>
+    request<void>('PUT', `/v1/admin/users/${userId}/role`, { role }),
 };

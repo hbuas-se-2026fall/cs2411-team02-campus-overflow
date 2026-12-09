@@ -1,67 +1,74 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 import type { Notification } from '../types';
 
+const TYPE_LABEL: Record<string, string> = {
+  ANSWER_RECEIVED: '新回答',
+  ANSWER_ACCEPTED: '回答被采纳',
+  ANSWER_ENDORSED: '教师认证',
+  MENTIONED: '被提及',
+  BOUNTY_AWARDED: '悬赏发放',
+  BADGE_AWARDED: '获得徽章',
+};
+
 export function NotificationsPage() {
   const [items, setItems] = useState<Notification[]>([]);
-  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
-  const load = () =>
+  const load = useCallback((p: number) => {
     api
-      .notifications()
-      .then((p) => setItems(p.items))
+      .notifications(p)
+      .then((res) => {
+        setItems(res.items);
+        setPage(res.page);
+        setTotalPages(Math.max(1, Math.ceil(res.total / res.size)));
+      })
       .catch(() => undefined);
-
-  useEffect(() => {
-    load();
   }, []);
 
-  const open = (n: Notification) => {
-    const go = () => {
-      if (n.link) navigate(n.link);
-    };
-    if (n.read) {
-      go();
-      return;
-    }
-    api
-      .readNotification(n.id)
-      .then(() => {
-        setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-        go();
-      })
-      .catch(() => go());
-  };
+  useEffect(() => {
+    load(1);
+  }, [load]);
 
-  const markOne = (n: Notification) =>
+  const markRead = (id: number) => {
     api
-      .readNotification(n.id)
-      .then(() => setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x))))
+      .readNotification(id)
+      .then(() => load(page))
       .catch(() => undefined);
+  };
 
   return (
     <div className="form-page">
-      <div className="toolbar">
-        <h1>通知</h1>
-        <button onClick={() => api.readAll().then(load)}>全部标记为已读</button>
-      </div>
+      <h1>通知</h1>
+      <button onClick={() => api.readAll().then(() => load(page))}>全部标记为已读</button>
       <ul className="plain">
         {items.map((n) => (
-          <li key={n.id} className={n.read ? 'muted' : ''}>
-            <button className="link" onClick={() => open(n)}>
-              {n.title}
-            </button>
+          <li key={n.id} className={n.read ? 'muted' : 'notification-unread'}>
+            <span className="tag">{TYPE_LABEL[n.type] ?? n.type}</span>{' '}
+            <Link to={n.link.replace(/^\//, '/')}>{n.title}</Link>
             <span className="muted"> · {new Date(n.createdAt).toLocaleString('zh-CN')}</span>
             {!n.read && (
-              <button className="link" onClick={() => markOne(n)}>
-                标记已读
+              <button className="link" onClick={() => markRead(n.id)}>
+                标为已读
               </button>
             )}
           </li>
         ))}
         {items.length === 0 && <li className="muted">暂时没有通知。</li>}
       </ul>
+      <div className="pager">
+        <button disabled={page <= 1} onClick={() => load(page - 1)}>
+          上一页
+        </button>
+        <span className="muted">
+          第 {page} / {totalPages} 页
+        </span>
+        <button disabled={page >= totalPages} onClick={() => load(page + 1)}>
+          下一页
+        </button>
+      </div>
     </div>
   );
 }

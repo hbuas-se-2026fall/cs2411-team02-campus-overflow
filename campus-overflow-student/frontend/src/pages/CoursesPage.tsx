@@ -1,144 +1,138 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import type { Course, CourseMember } from '../types';
 
-const ROLES = ['STUDENT', 'TA', 'TEACHER'] as const;
+const COURSE_ROLE_LABEL: Record<string, string> = {
+  STUDENT: '学生',
+  TA: '助教',
+  TEACHER: '教师',
+};
+const COURSE_ROLE_OPTIONS = ['STUDENT', 'TA', 'TEACHER'];
 
 export function CoursesPage() {
   const { me } = useAuth();
-  const [all, setAll] = useState<Course[]>([]);
-  const [mine, setMine] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [membersByCourse, setMembersByCourse] = useState<Record<number, CourseMember[]>>({});
   const [openId, setOpenId] = useState<number | null>(null);
-  const [members, setMembers] = useState<CourseMember[]>([]);
-  const [form, setForm] = useState({ code: '', name: '', term: '' });
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [term, setTerm] = useState('');
 
-  const load = useCallback(() => {
+  const load = () =>
     api
       .courses()
-      .then(setAll)
-      .catch((e) => setError((e as Error).message));
-    if (me) {
-      api
-        .myCourses()
-        .then(setMine)
-        .catch(() => undefined);
-    }
-  }, [me]);
+      .then(setCourses)
+      .catch((e) => setError(e.message));
 
   useEffect(() => {
     load();
-  }, [load]);
-
-  const joined = new Set(mine.map((c) => c.id));
-  const canCreate = me?.role === 'TEACHER' || me?.role === 'ADMIN';
+  }, []);
 
   const toggleMembers = (courseId: number) => {
     if (openId === courseId) {
       setOpenId(null);
-      setMembers([]);
       return;
     }
-    setOpenId(courseId);
     api
       .courseMembers(courseId)
-      .then(setMembers)
-      .catch((e) => setError((e as Error).message));
+      .then((members) => setMembersByCourse((m) => ({ ...m, [courseId]: members })))
+      .catch(() => undefined);
+    setOpenId(courseId);
   };
 
   const join = (courseId: number) =>
     api
       .joinCourse(courseId)
       .then(load)
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(e.message));
 
-  const create = () =>
+  const assignRole = (courseId: number, userId: number, role: string) =>
     api
-      .createCourse(form)
+      .assignCourseRole(courseId, userId, role)
+      .then(() =>
+        api.courseMembers(courseId).then((members) =>
+          setMembersByCourse((m) => ({ ...m, [courseId]: members })),
+        ),
+      )
+      .catch((e) => setError(e.message));
+
+  const createCourse = () =>
+    api
+      .createCourse({ code, name, term })
       .then(() => {
         setCreating(false);
-        setForm({ code: '', name: '', term: '' });
+        setCode('');
+        setName('');
+        setTerm('');
         load();
       })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(e.message));
 
-  const changeRole = (courseId: number, userId: number, role: string) =>
-    api
-      .assignRole(courseId, userId, role)
-      .then(() =>
-        api.courseMembers(courseId).then(setMembers),
-      )
-      .catch((e) => setError((e as Error).message));
+  const canCreate = me?.role === 'TEACHER' || me?.role === 'ADMIN';
 
   return (
     <div className="form-page">
-      <div className="toolbar">
-        <h1>课程</h1>
-        {canCreate && (
-          <button className="primary" onClick={() => setCreating((v) => !v)}>
-            新建课程
-          </button>
-        )}
-      </div>
+      <h1>课程</h1>
+      {canCreate &&
+        (creating ? (
+          <div className="answer-form">
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="课程号，如 CS2411"
+            />
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="课程名称"
+            />
+            <input
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              placeholder="学期，如 2026 秋"
+            />
+            <div className="actions">
+              <button className="primary" onClick={createCourse}>
+                创建课程
+              </button>
+              <button onClick={() => setCreating(false)}>取消</button>
+            </div>
+          </div>
+        ) : (
+          <button onClick={() => setCreating(true)}>创建课程</button>
+        ))}
 
       {error && <p className="error">{error}</p>}
 
-      {creating && (
-        <section className="answer-form">
-          <h3>新建课程</h3>
-          <label>
-            课程代码
-            <input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-          </label>
-          <label>
-            课程名称
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          </label>
-          <label>
-            学期（如 2026-2027-1）
-            <input value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} />
-          </label>
-          <div className="actions">
-            <button className="primary" onClick={create}>
-              保存
-            </button>
-            <button onClick={() => setCreating(false)}>取消</button>
-          </div>
-        </section>
-      )}
-
-      <h2>我加入的课程</h2>
-      {mine.length === 0 ? (
-        <p className="muted">还没有加入课程，从下面的列表选择一门。</p>
-      ) : (
-        <ul className="qlist">
-          {mine.map((c) => (
+      <ul className="qlist">
+        {courses.map((c) => {
+          const members = membersByCourse[c.id] ?? [];
+          const manager = c.myRole === 'TA' || c.myRole === 'TEACHER';
+          return (
             <li key={c.id}>
-              <div className="stats">
-                <span>{c.myRole ?? 'STUDENT'}</span>
-              </div>
-              <div className="qmain">
-                <span className="qtitle">
-                  {c.code} {c.name}
-                </span>
+              <div className="body">
+                <div className="qtitle">
+                  {c.code} · {c.name}
+                </div>
                 <p className="excerpt">
                   {c.term} · 教师 {c.teacherName}
+                  {c.myRole && <span className="tag"> {COURSE_ROLE_LABEL[c.myRole] ?? c.myRole}</span>}
                 </p>
-                <button className="link" onClick={() => toggleMembers(c.id)}>
-                  {openId === c.id ? '收起成员' : '课程成员'}
-                </button>
-                <Link className="link" to={`/?courseId=${c.id}`}>
-                  课程问题
-                </Link>
+                <div className="actions">
+                  {!c.myRole && <button onClick={() => join(c.id)}>加入课程</button>}
+                  <button className="link" onClick={() => toggleMembers(c.id)}>
+                    {openId === c.id ? '收起成员' : '查看成员'}
+                  </button>
+                </div>
                 {openId === c.id && (
                   <table className="board">
                     <thead>
                       <tr>
                         <th>成员</th>
-                        <th>课程角色</th>
+                        <th>角色</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -146,28 +140,26 @@ export function CoursesPage() {
                         <tr key={m.userId}>
                           <td>{m.displayName}</td>
                           <td>
-                            {c.teacherId === me?.id || me?.role === 'ADMIN' ? (
+                            {manager ? (
                               <select
                                 value={m.role}
-                                onChange={(e) => changeRole(c.id, m.userId, e.target.value)}
+                                onChange={(e) => assignRole(c.id, m.userId, e.target.value)}
                               >
-                                {ROLES.map((r) => (
+                                {COURSE_ROLE_OPTIONS.map((r) => (
                                   <option key={r} value={r}>
-                                    {r}
+                                    {COURSE_ROLE_LABEL[r]}
                                   </option>
                                 ))}
                               </select>
                             ) : (
-                              m.role
+                              COURSE_ROLE_LABEL[m.role] ?? m.role
                             )}
                           </td>
                         </tr>
                       ))}
                       {members.length === 0 && (
                         <tr>
-                          <td colSpan={2} className="muted">
-                            暂无成员
-                          </td>
+                          <td className="muted">暂无成员</td>
                         </tr>
                       )}
                     </tbody>
@@ -175,35 +167,9 @@ export function CoursesPage() {
                 )}
               </div>
             </li>
-          ))}
-        </ul>
-      )}
-
-      <h2>全部课程</h2>
-      <ul className="qlist">
-        {all.map((c) => (
-          <li key={c.id}>
-            <div className="stats">
-              <span>{c.term}</span>
-            </div>
-            <div className="qmain">
-              <span className="qtitle">
-                {c.code} {c.name}
-              </span>
-              <p className="excerpt">教师 {c.teacherName}</p>
-              <Link className="link" to={`/?courseId=${c.id}`}>
-                课程问题
-              </Link>
-              {me &&
-                (joined.has(c.id) ? (
-                  <span className="muted">已加入</span>
-                ) : (
-                  <button onClick={() => join(c.id)}>加入课程</button>
-                ))}
-            </div>
-          </li>
-        ))}
-        {all.length === 0 && <li className="muted">暂无课程。</li>}
+          );
+        })}
+        {courses.length === 0 && <li className="muted">暂无课程。</li>}
       </ul>
     </div>
   );
